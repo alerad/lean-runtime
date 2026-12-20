@@ -104,3 +104,21 @@ def test_corrupt_manifest_defers_to_lake(tmp_path: Path) -> None:
     context = discover_project(tmp_path)
     guard = _executor()._bootstrap_guard(context)
     assert isinstance(guard, nullcontext)
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+def test_path_package_uses_manifest_directory(tmp_path: Path, absolute: bool) -> None:
+    _pin(tmp_path)
+    dep = tmp_path / "sealed" / "dependency"
+    path = dep if absolute else dep.relative_to(tmp_path)
+    manifest = tmp_path / "lake-manifest.json"
+    packages = [{"name": "dep", "type": "path", "dir": str(path)}]
+    manifest.write_text(json.dumps({"version": "1.2.0", "packages": packages}))
+    context = discover_project(tmp_path)
+    executor = _executor()
+    assert isinstance(executor._bootstrap_guard(context), FileLock)
+    dep.mkdir(parents=True)
+    assert isinstance(executor._bootstrap_guard(context), nullcontext)
+    packages.append({"name": "missing", "type": "git"})
+    manifest.write_text(json.dumps({"version": "1.2.0", "packages": packages}))
+    assert isinstance(executor._bootstrap_guard(context), FileLock)

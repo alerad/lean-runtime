@@ -141,6 +141,16 @@ class ProjectExecutor:
             return True
         packages_dir = root / str(document.get("packagesDir", ".lake/packages"))
         for package in packages:
+            if isinstance(package, dict) and package.get("type") == "path":
+                # Lake resolves path packages from the workspace, not packagesDir.
+                directory = package.get("dir")
+                if (
+                    not isinstance(directory, str)
+                    or not directory
+                    or not (root / directory).is_dir()
+                ):
+                    return False
+                continue
             name = package.get("name") if isinstance(package, dict) else None
             if isinstance(name, str) and name and not (packages_dir / name).exists():
                 return False
